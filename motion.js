@@ -46,7 +46,7 @@ export class Locomotion {
   const chosen=new Set(candidates.slice(0,Math.max(0,allowed-existing)).map(x=>x[0])),qInv=q.clone().invert(),targets=[];
   for(let i=0;i<4;i++){const p=this.plants[i];
    if(chosen.has(i)){const duration=moving?(sprint?clamp((1-duty)/rate,.065,.22):clamp((1-duty)/rate,.055,.19)):.15,target=restWorld[i].clone();
-    if(moving){const lead=duration+Math.min(.125,duty/Math.max(.8,rate))*.5;target.addScaledVector(velocity,lead);const off=target.clone().sub(restWorld[i]),limit=.030+.047*dash;if(off.length()>limit)target.copy(restWorld[i]).add(off.setLength(limit))}
+    if(moving){const lead=duration+Math.min(.125,duty/Math.max(.8,rate))*.5;target.addScaledVector(velocity,lead);const off=target.clone().sub(restWorld[i]),limit=.030+.047*dash;if(off.length()>limit)target.copy(restWorld[i]).add(off.setLength(limit));if(i>=2){const lead=target.clone().sub(restWorld[i]).dot(forward);if(lead>.020)target.addScaledVector(forward,.020-lead)}}
     target.y=restWorld[i].y;p.from.copy(p.anchor);p.target.copy(target);p.progress=0;p.duration=duration;p.braking=braking;p.lift=braking?.007+.009*dash:moving?.014+.021*dash:.010;p.swinging=true;
    }
    let paw=p.anchor.clone();if(p.swinging){p.progress=Math.min(1,p.progress+dt/p.duration);const k=p.progress,f=p.braking?.55*k+.45*smooth(k):smooth(k);paw.copy(p.from).lerp(p.target,f);paw.y+=p.lift*Math.sin(Math.PI*k);if(k>=1){p.anchor.copy(p.target);p.swinging=false;paw.copy(p.anchor)}}
@@ -62,7 +62,7 @@ export class Locomotion {
   }else{
    this.runWeight=weight;this.runPhase=(this.runPhase+dist/.023625)%11;
    for(let i=0;i<4;i++){const forward=(runValue(this.runPhase,5+2*i)-(i<2?94:-160))*.00043,lift=Math.max(0,runValue(this.runPhase,6+2*i)-12.5)*.00044,old=targets[i].clone().sub(this.neutral[i]);
-    let local=this.neutral[i].clone().add(old.clone().lerp(v(forward,lift,0),weight));const supporting=weight<.5?old.y<=.001:lift<=.001;
+    let local=this.neutral[i].clone().add(old.clone().lerp(v(forward,lift,0),weight));if(i>=2&&!this.runLocks[i])local.x=Math.min(local.x,this.neutral[i].x+.020);const supporting=weight<.5?old.y<=.001:lift<=.001;
     if(!this.runLocks[i]||!supporting){const prior=this.lastLocal[i].clone().applyQuaternion(oldQ).add(previous),next=local.clone().applyQuaternion(q).add(root),delta=next.sub(prior),limit=dt*(.72+1.30*speed);if(delta.length()>limit)delta.setLength(limit);local=prior.add(delta).sub(root).applyQuaternion(qInv)}
     if(supporting||local.y<=this.neutral[i].y+.001){if(this.runLocks[i])local=this.runLocks[i].clone().sub(root).applyQuaternion(qInv);else{local.y=this.neutral[i].y;this.runLocks[i]=local.clone().applyQuaternion(q).add(root)}}else this.runLocks[i]=null;targets[i]=local;
    }
