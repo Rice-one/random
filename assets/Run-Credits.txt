@@ -1,0 +1,7 @@
+Run animation adapted from “Black Cat” by vinish.dev
+https://vinish.dev/free-3d-models/cats
+https://vinish-models.pages.dev/cats/black-cat.glb
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
+Changes: sampled world-space Run keyframes, converted axes and units, retargeted paw paths and torso motion to Chonky Cat Trio, with speed-dependent blending and ground constraints. No Vinish mesh, material or texture is used.
+Chonky Cat Trio art: Kanna-Nakajima (Sketchfab), CC BY 4.0; attribution in About.
