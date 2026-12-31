@@ -47,7 +47,7 @@ export class DicePhysics {
     this.world.addBody(this.body);
     const floor=new C.Body({mass:0,shape:new C.Plane(),material:surface});
     floor.quaternion.setFromEuler(-Math.PI/2,0,0);this.world.addBody(floor);
-    this.active=false;this.elapsed=0;this.flatStable=0;this.cockedStable=0;this.anyStable=0;this.previous=this.body.position.clone();this.previousQuat=this.body.quaternion.clone();this.launchCount=0;this.linearCount=0;this.angularCount=0;
+    this.active=false;this.edgeStable=0;this.edgeAnchor=this.body.position.clone();this.edgeQuat=this.body.quaternion.clone();this.elapsed=0;this.flatStable=0;this.cockedStable=0;this.anyStable=0;this.previous=this.body.position.clone();this.previousQuat=this.body.quaternion.clone();this.launchCount=0;this.linearCount=0;this.angularCount=0;
     this.body.sleep();
   }
   rebase(){
@@ -59,7 +59,7 @@ export class DicePhysics {
   }
   launch(power){
     if(this.active) return false;
-    this.active=true;this.elapsed=this.flatStable=this.cockedStable=this.anyStable=0;this.previous.copy(this.body.position);this.previousQuat.copy(this.body.quaternion);
+    this.active=true;this.edgeStable=0;this.elapsed=this.flatStable=this.cockedStable=this.anyStable=0;this.previous.copy(this.body.position);this.previousQuat.copy(this.body.quaternion);
     this.body.wakeUp();
     const charged=clamp((power-.60)/.40),gain=power/.5+3*charged*charged;
     const forward=RIGHT.scale(uniform(.046,.073)*gain);
@@ -75,7 +75,7 @@ export class DicePhysics {
     return true;
   }
   reset(){
-    this.active=false;this.elapsed=this.flatStable=this.cockedStable=this.anyStable=0;
+    this.active=false;this.edgeStable=0;this.elapsed=this.flatStable=this.cockedStable=this.anyStable=0;
     this.body.position.set(0,EDGE/2+.001,0);this.body.quaternion.set(0,0,0,1);
     this.body.velocity.set(0,0,0);this.body.angularVelocity.set(0,0,0);this.body.force.set(0,0,0);this.body.torque.set(0,0,0);
     this.body.previousPosition.copy(this.body.position);this.body.interpolatedPosition.copy(this.body.position);this.body.previousQuaternion.copy(this.body.quaternion);this.body.interpolatedQuaternion.copy(this.body.quaternion);
@@ -94,6 +94,17 @@ export class DicePhysics {
     this.flatStable=stationary&&f.up>.995?this.flatStable+dt:0;
     this.cockedStable=stationary&&f.up<=.995?this.cockedStable+dt:0;
     if(this.elapsed>.7&&this.flatStable>.35){this.active=false;return {face:f.face,up:f.up};}
+    // Solver contact impulses can keep an otherwise balanced bevel rocking by millimetres.
+    // Never score such an edge; require three continuous seconds of bounded physical motion.
+    const edge=this.elapsed>=1.4&&f.up>=.7065&&f.up<=.725&&p.y>=.118&&p.y<=.124&&this.body.velocity.length()<.10&&this.body.angularVelocity.length()<.40;
+    if(!edge)this.edgeStable=0;
+    else{
+      const a=this.edgeQuat,within=p.distanceTo(this.edgeAnchor)<=.004&&Math.abs(q.x*a.x+q.y*a.y+q.z*a.z+q.w*a.w)>=.9998476951563913;
+      if(!this.edgeStable||!within){this.edgeAnchor.copy(p);a.copy(q);this.edgeStable=dt;}
+      else this.edgeStable+=dt;
+    }
+    if(this.edgeStable>=3){this.active=false;return {face:null,up:f.up};}
+
     if((this.elapsed>1.4&&this.cockedStable>1.8)||(this.elapsed>12&&this.anyStable>.6)){
       this.active=false;return {face:null,up:f.up};
     }
